@@ -6,6 +6,7 @@
 #include "audio.h"
 #include "beatmap.h"
 #include "input.h"
+#include "text.h"
 
 #define OSU_SCREEN_WIDTH 1280
 #define OSU_SCREEN_HEIGHT 720
@@ -16,6 +17,20 @@ typedef enum {
     OSU_STATE_MENU = 0,
     OSU_STATE_PLAY = 1,
 } OsuState;
+
+typedef enum {
+    JUDGE_PERFECT = 0,
+    JUDGE_GOOD,
+    JUDGE_MISS,
+} OsuJudge;
+
+typedef struct {
+    int score;
+    int maxCombo;
+    int combo;
+    int counts[3]; /* perfect, good, miss */
+    double accuracy;
+} OsuScore;
 
 typedef struct {
     SDL_Window* window;
@@ -30,8 +45,12 @@ typedef struct {
     OsuAudio audio;
     OsuInput input;
     OsuBeatmap beatmap;
+    OsuScore score;
+    OsuText text;
     int hasBeatmap;
     double songTime;
+    int hitJudgeCount;
+    double judgementTimer;
 } OsuGame;
 
 void osu_init(OsuGame* game);

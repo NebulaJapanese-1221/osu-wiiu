@@ -14,8 +14,18 @@ typedef struct {
     int y;
     int start;
     int back;
+    int lthumb;
+    int rthumb;
+    int ltrigger;
+    int rtrigger;
+    float lx;
+    float ly;
+    float rx;
+    float ry;
+    int gamepadConnected;
 } OsuInput;
 
+void osu_input_init(void);
 void osu_input_poll(OsuInput* input);
 
 #endif

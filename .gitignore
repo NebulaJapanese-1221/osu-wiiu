@@ -13,3 +13,9 @@ Thumbs.db
 *.swp
 # Wii U specific
 wiiu.cfg
+# Built artifacts
+osu-wiiu
+osu-wiiu.rpx
+osu-wiiu.wuhb
+osu-wiiu.map
+*.o
