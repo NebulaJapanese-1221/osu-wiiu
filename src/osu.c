@@ -80,6 +80,24 @@ int osu_load_beatmap(OsuGame* game, const char* path) {
     return -1;
 }
 
+/* Apply a judgement to the running score with combo and scoring formula. */
+static void osu_apply_judge(OsuGame* game, int judge) {
+    int points = 0;
+    switch (judge) {
+        case JUDGE_300: points = 300; game->score.counts[0]++; break;
+        case JUDGE_100: points = 100; game->score.counts[1]++; break;
+        case JUDGE_50:  points = 50;  game->score.counts[2]++; break;
+        default:        points = 0;   game->score.counts[3]++; game->score.combo = 0; break;
+    }
+    if (judge != JUDGE_MISS) {
+        game->score.combo++;
+        if (game->score.combo > game->score.maxCombo) game->score.maxCombo = game->score.combo;
+    }
+    /* score = points * (300/combo-scaled) + combo bonus, capped per object */
+    double bonus = game->score.combo > 1 ? game->score.combo * 0.5 * (judge == JUDGE_MISS ? 0 : 1) : 0;
+    game->score.score += points + bonus;
+}
+
 int osu_update(OsuGame* game, float deltaTime) {
     osu_input_poll(&game->input);
 
@@ -107,49 +125,68 @@ int osu_update(OsuGame* game, float deltaTime) {
                 break;
             }
 
-            /* Judge hit objects within hit window that the player touched */
-            int window = 60; /* ms tolerance -> ~0.06s */
+            /* Judge hit objects using osu! standard windows (300/100/50/180ms). */
             for (int i = game->hitJudgeCount; i < game->beatmap.objectCount; i++) {
                 OsuHitObject* obj = &game->beatmap.objects[i];
                 double eff = osu_beatmap_effective_time(&game->beatmap, obj);
                 double dt = game->songTime - eff;
 
-                if (dt < -window / 1000.0)
+                /* skip until the earliest window opens */
+                double earliest = osu_beatmap_hit_window(&game->beatmap, JUDGE_50) * -1.0;
+                if (obj->type == 1) {
+                    double end = eff + obj->slider.travelTime;
+                    earliest = (end - osu_beatmap_hit_window(&game->beatmap, JUDGE_50)) - eff;
+                }
+                if (dt < earliest)
                     break; /* not yet reachable */
+
+                int hitPressed = game->input.a || game->input.b || game->input.x || game->input.y;
+
+                if (obj->type == 1) {
+                    /* slider: judge the end hit; progress shown for rendering */
+                    if (osu_beatmap_slider_hit(&game->beatmap, obj, game->songTime) && hitPressed) {
+                        double edt = game->songTime - (eff + obj->slider.travelTime);
+                        int judge = JUDGE_MISS;
+                        if (fabs(edt) <= osu_beatmap_hit_window(&game->beatmap, JUDGE_300)) judge = JUDGE_300;
+                        else if (fabs(edt) <= osu_beatmap_hit_window(&game->beatmap, JUDGE_100)) judge = JUDGE_100;
+                        else if (fabs(edt) <= osu_beatmap_hit_window(&game->beatmap, JUDGE_50)) judge = JUDGE_50;
+                        osu_apply_judge(game, judge);
+                        game->hitJudgeCount = i + 1;
+                    } else if (game->songTime > eff + obj->slider.travelTime + osu_beatmap_hit_window(&game->beatmap, JUDGE_MISS)) {
+                        osu_apply_judge(game, JUDGE_MISS);
+                        game->hitJudgeCount = i + 1;
+                    }
+                    continue;
+                }
 
                 int dx = game->playerX - obj->x;
                 int dy = game->playerY - obj->y;
                 int dist2 = dx * dx + dy * dy;
-                int radius2 = (game->beatmap.circleSize * 2) * (game->beatmap.circleSize * 2);
-
-                int hitPressed = game->input.a || game->input.b || game->input.x || game->input.y;
+                int radius = game->beatmap.circleSize * 2;
+                int radius2 = radius * radius;
                 int near = dist2 < radius2;
 
-                if (near && hitPressed && dt > -window / 1000.0 && dt < window / 1000.0) {
-                    if (dt > -20.0 / 1000.0 && dt < 20.0 / 1000.0) {
-                        game->score.counts[0]++;
-                        game->score.combo++;
-                        if (game->score.combo > game->score.maxCombo) game->score.maxCombo = game->score.combo;
-                        game->score.score += 300000 + game->score.combo * 10;
-                    } else {
-                        game->score.counts[1]++;
-                        game->score.combo++;
-                        if (game->score.combo > game->score.maxCombo) game->score.maxCombo = game->score.combo;
-                        game->score.score += 100000;
-                    }
+                if (near && hitPressed && dt >= -osu_beatmap_hit_window(&game->beatmap, JUDGE_50)
+                    && dt <= osu_beatmap_hit_window(&game->beatmap, JUDGE_50)) {
+                    int judge;
+                    if (fabs(dt * 1000.0) <= osu_beatmap_hit_window(&game->beatmap, JUDGE_300) * 1000.0) judge = JUDGE_300;
+                    else if (fabs(dt * 1000.0) <= osu_beatmap_hit_window(&game->beatmap, JUDGE_100) * 1000.0) judge = JUDGE_100;
+                    else judge = JUDGE_50;
+                    osu_apply_judge(game, judge);
                     game->hitJudgeCount = i + 1;
-                } else if (dt > window / 1000.0) {
-                    /* object passed without being hit -> miss */
-                    game->score.counts[2]++;
-                    game->score.combo = 0;
+                } else if (dt > osu_beatmap_hit_window(&game->beatmap, JUDGE_MISS)) {
+                    osu_apply_judge(game, JUDGE_MISS);
                     game->hitJudgeCount = i + 1;
                 }
             }
 
             /* recompute accuracy */
-            int total = game->score.counts[0] + game->score.counts[1] + game->score.counts[2];
+            int total = game->score.counts[0] + game->score.counts[1] + game->score.counts[2] + game->score.counts[3];
             if (total > 0)
-                game->score.accuracy = (double)(game->score.counts[0] * 1.0 + game->score.counts[1] * 0.6) / total;
+                game->score.accuracy = (double)(
+                    game->score.counts[0] * 1.0 +
+                    game->score.counts[1] * 0.6 +
+                    game->score.counts[2] * 0.3) / total;
 
             int dx = 0, dy = 0;
             if (game->input.gamepadConnected) {
@@ -193,11 +230,41 @@ void osu_render(OsuGame* game) {
         SDL_SetRenderDrawColor(game->renderer, 255, 255, 255, 255);
         SDL_RenderFillRect(game->renderer, &playerRect);
 
-        /* Draw hit objects as circles */
-        int visible = 0;
-        osu_beatmap_find_objects_before(&game->beatmap, game->songTime, &visible, 16);
-        for (int i = 0; i < visible; i++) {
+        /* Draw sliders as lines with a head circle */
+        int visibleAll = 0;
+        osu_beatmap_find_objects_before(&game->beatmap, game->songTime, &visibleAll, 64);
+        for (int i = 0; i < visibleAll; i++) {
             OsuHitObject* obj = &game->beatmap.objects[i];
+            if (obj->type == 1) {
+                double prog = osu_beatmap_slider_progress(&game->beatmap, obj, game->songTime);
+                int hx = obj->x - 20;
+                int hy = obj->y - 20;
+                int ex = obj->sliderEndX - 20;
+                int ey = obj->sliderEndY - 20;
+                /* draw path as a thick line (approximated by filled rects/lines) */
+                SDL_SetRenderDrawColor(game->renderer, 255, 200, 0, 255);
+                int steps = 16;
+                int prevX = hx, prevY = hy;
+                for (int s = 1; s <= steps; s++) {
+                    double t = (double)s / steps;
+                    int cx = (int)(hx + (ex - hx) * t);
+                    int cy = (int)(hy + (ey - hy) * t);
+                    SDL_Rect seg = { prevX, prevY, cx - prevX + 4, cy - prevY + 4 };
+                    SDL_RenderFillRect(game->renderer, &seg);
+                    prevX = cx; prevY = cy;
+                }
+                /* head */
+                SDL_SetRenderDrawColor(game->renderer, 0, 200, 255, 255);
+                SDL_Rect head = { hx, hy, 40, 40 };
+                SDL_RenderFillRect(game->renderer, &head);
+                (void)prog;
+            }
+        }
+
+        /* Draw hit objects as circles */
+        for (int i = 0; i < visibleAll; i++) {
+            OsuHitObject* obj = &game->beatmap.objects[i];
+            if (obj->type == 1) continue; /* sliders drawn above */
             int cx = obj->x - 20;
             int cy = obj->y - 20;
             if (cx < -40 || cy < -40 || cx > OSU_SCREEN_WIDTH || cy > OSU_SCREEN_HEIGHT)
@@ -209,7 +276,7 @@ void osu_render(OsuGame* game) {
 
         char scoreBuf[128];
         snprintf(scoreBuf, sizeof(scoreBuf), "Score: %d   Combo: %d   Acc: %.2f%%",
-                 game->score.score, game->score.combo, game->score.accuracy * 100.0);
+                 (int)game->score.score, game->score.combo, game->score.accuracy * 100.0);
         osu_text_draw(&game->text, game->renderer, scoreBuf, 20, 20, 255, 255, 255);
 
         char comboBuf[64];

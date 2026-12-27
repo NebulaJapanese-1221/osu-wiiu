@@ -18,19 +18,7 @@ typedef enum {
     OSU_STATE_PLAY = 1,
 } OsuState;
 
-typedef enum {
-    JUDGE_PERFECT = 0,
-    JUDGE_GOOD,
-    JUDGE_MISS,
-} OsuJudge;
-
-typedef struct {
-    int score;
-    int maxCombo;
-    int combo;
-    int counts[3]; /* perfect, good, miss */
-    double accuracy;
-} OsuScore;
+/* OsuScore and OsuJudge are defined in beatmap.h */
 
 typedef struct {
     SDL_Window* window;
