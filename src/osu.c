@@ -54,11 +54,20 @@ void osu_init(OsuGame* game) {
 
     osu_input_init();
 
-    if (osu_text_init(&game->text, "/mnt/sdcard/fonts/Digital-7.ttf", 24) < 0) {
-        /* fall back to a built-in placeholder: no font, but keep going */
-        fprintf(stderr, "Font not found, text disabled\n");
-        memset(&game->text, 0, sizeof(game->text));
+    const char* fontCandidates[] = {
+        "/mnt/sdcard/fonts/Digital-7.ttf",
+        "assets/fonts/Digital-7.ttf",
+        "fonts/Digital-7.ttf",
+    };
+    int fontLoaded = 0;
+    for (int i = 0; i < 3 && !fontLoaded; i++) {
+        if (osu_text_init(&game->text, fontCandidates[i], 24) == 0)
+            fontLoaded = 1;
+        else
+            memset(&game->text, 0, sizeof(game->text));
     }
+    if (!fontLoaded)
+        fprintf(stderr, "Font not found, text disabled\n");
 }
 
 void osu_cleanup(OsuGame* game) {
