@@ -1,0 +1,15 @@
+# OS-specific files
+.DS_Store
+Thumbs.db
+*.o
+*.exe
+# Build directories
+/bin/
+/obj/
+/build/
+# IDE specific
+.idea/
+.vscode/
+*.swp
+# Wii U specific
+wiiu.cfg
