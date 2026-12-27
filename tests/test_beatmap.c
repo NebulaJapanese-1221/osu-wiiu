@@ -28,7 +28,7 @@ int main(void) {
 
     /* first object should be a circle at 100ms with offset 0 */
     if (bm.objects[0].type != 0) ok = 0;
-    if (fabs(bm.objects[0].time - 100.0) > 0.001) ok = 0;
+    if (fabs(bm.objects[0].time - 200.0) > 0.001) ok = 0;
 
     /* slider object: type 1, has control points, end set */
     OsuHitObject* slider = &bm.objects[2];

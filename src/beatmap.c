@@ -30,19 +30,6 @@ static int parse_double(const char* s, double* out) {
 }
 
 /* parse a comma-separated point like "x,y" into out */
-static int parse_xy(const char* s, int* x, int* y) {
-    char* end;
-    long vx = strtol(s, &end, 10);
-    if (end == s) return -1;
-    if (*end != ',') return -1;
-    long vy = strtol(end + 1, &end, 10);
-    if (end == s) return -1; /* no-op guard, reached only on odd input */
-    if (*end != '\0' && !isspace((unsigned char)*end) && *end != '/') return -1;
-    *x = (int)vx;
-    *y = (int)vy;
-    return 0;
-}
-
 int osu_beatmap_parse(const char* path, OsuBeatmap* beatmap) {
     FILE* f = fopen(path, "r");
     if (!f) return -1;
@@ -179,15 +166,21 @@ int osu_beatmap_parse(const char* path, OsuBeatmap* beatmap) {
             double dur = 0;
             if (tok) parse_double(trim(tok), &dur); /* duration */
             obj->duration = dur;
-            tok = strtok(NULL, ","); /* slideID, skip */
+            tok = strtok(NULL, ","); /* slideID */
+            tok = strtok(NULL, ","); /* first point x */
             int pc = 0;
             while (tok && pc < OSU_MAX_CONTROL_POINTS) {
-                fprintf(stderr, "DBG tok=[%s]\n", tok);
-                if (parse_xy(trim(tok), &obj->slider.points[pc].x, &obj->slider.points[pc].y) == 0)
-                    pc++;
+                int px, py;
+                if (parse_int(trim(tok), &px) == 0) {
+                    tok = strtok(NULL, ",");
+                    if (tok && parse_int(trim(tok), &py) == 0) {
+                        obj->slider.points[pc].x = px;
+                        obj->slider.points[pc].y = py;
+                        pc++;
+                    }
+                }
                 tok = strtok(NULL, ",");
             }
-            fprintf(stderr, "DBG slider pc=%d lasttok=%s\n", pc, tok?tok:"(null)");
             obj->slider.pointCount = pc;
             if (pc > 0) {
                 obj->sliderEndX = obj->slider.points[pc - 1].x;

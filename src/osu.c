@@ -1,5 +1,7 @@
 #include "osu.h"
 #include "render.h"
+#include "download.h"
+#include <whb/log.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -68,6 +70,27 @@ void osu_cleanup(OsuGame* game) {
     SDL_Quit();
 }
 
+/* Download a beatmapset by id to a local path, then load its .osu if available.
+   Returns 0 on success. (Extraction of .osz archives is not performed here.) */
+int osu_download_beatmap(OsuGame* game, uint32_t beatmapset_id, const char* destPath) {
+    if (osu_download_beatmap_set(beatmapset_id, destPath) != 0)
+        return -1;
+
+    char osuPath[600];
+    snprintf(osuPath, sizeof(osuPath), "%s", destPath);
+    /* If the download is a directory-style or already an .osu, try to load it.
+       For .osz archives, extraction is left as a follow-up step. */
+    if (osu_beatmap_parse(osuPath, &game->beatmap) == 0) {
+        game->hasBeatmap = 1;
+        game->state = OSU_STATE_PLAY;
+        game->songTime = 0;
+        game->hitJudgeCount = 0;
+        memset(&game->score, 0, sizeof(game->score));
+        return 0;
+    }
+    return -1;
+}
+
 int osu_load_beatmap(OsuGame* game, const char* path) {
     if (osu_beatmap_parse(path, &game->beatmap) == 0) {
         game->hasBeatmap = 1;
@@ -117,6 +140,13 @@ int osu_update(OsuGame* game, float deltaTime) {
         case OSU_STATE_MENU: {
             if (game->input.start && game->hasBeatmap)
                 game->state = OSU_STATE_PLAY;
+            /* demo: press 'down' to download beatmapset 320118 to SD card */
+            if (game->input.down && !game->hasBeatmap) {
+                if (osu_download_beatmap(game, 320118, "/mnt/sdcard/osu/320118.osz") == 0)
+                    WHBLogPrintf("Downloaded beatmap 320118\n");
+                else
+                    WHBLogPrintf("Download failed\n");
+            }
             break;
         }
         case OSU_STATE_PLAY: {
