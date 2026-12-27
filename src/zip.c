@@ -43,7 +43,7 @@ typedef struct {
 
 int zip_open(const char* path, ZipArchive* archive) {
     memset(archive, 0, sizeof(*archive));
-    strncpy(archive->path, path, sizeof(archive->path) - 1);
+    snprintf(archive->path, sizeof(archive->path), "%s", path);
 
     FILE* f = fopen(path, "rb");
     if (!f) return -1;
@@ -54,14 +54,10 @@ int zip_open(const char* path, ZipArchive* archive) {
     if (fileSize < 22) { fclose(f); return -1; }
 
     uint8_t eocd[22];
-    long searchFrom = fileSize - 22;
-    /* zip may have trailing comment; scan back for the signature */
     int found = 0;
-    long eocdPos = 0;
     for (long pos = fileSize - 22; pos >= 0 && pos > fileSize - 22 - 65536; pos--) {
         if (fseek(f, pos, SEEK_SET) == 0 && fread(eocd, 1, 22, f) == 22) {
             if (memcmp(eocd, "PK\x05\x06", 4) == 0) {
-                eocdPos = pos;
                 found = 1;
                 break;
             }
@@ -90,7 +86,7 @@ int zip_open(const char* path, ZipArchive* archive) {
 
         ZipEntry* e = &archive->entries[archive->count];
         memset(e, 0, sizeof(*e));
-        strncpy(e->entryName, name, sizeof(e->entryName) - 1);
+        snprintf(e->entryName, sizeof(e->entryName), "%s", name);
         e->method = ce.method;
         e->compSize = ce.compSize;
         e->uncompSize = ce.uncompSize;
