@@ -56,11 +56,12 @@ void osu_init(OsuGame* game) {
 
     const char* fontCandidates[] = {
         "/mnt/sdcard/fonts/Digital-7.ttf",
+        "/mnt/sdcard/assets/fonts/Digital-7.ttf",
         "assets/fonts/Digital-7.ttf",
         "fonts/Digital-7.ttf",
     };
     int fontLoaded = 0;
-    for (int i = 0; i < 3 && !fontLoaded; i++) {
+    for (int i = 0; i < 4 && !fontLoaded; i++) {
         if (osu_text_init(&game->text, fontCandidates[i], 24) == 0)
             fontLoaded = 1;
         else

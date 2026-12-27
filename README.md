@@ -4,9 +4,20 @@ A recreation of osu! for the Nintendo Wii U platform using devkitpro and wiiu-sd
 
 ## Structure
 - src: source code
-- assets: images, sounds
+- include: headers
+- assets: runtime assets
+  - fonts: Digital-7.ttf / Digital-7-Bold.ttf (loaded from /mnt/sdcard/assets/fonts or ./assets/fonts)
+  - img: background.png (1280x720)
+  - sounds: normalhitsound/slidertick/finishersound/misssound (.wav)
+  - maps: sample beatmap (.osu and .osz)
 - config: configuration files
+- tools/generate_assets.py: regenerates the assets above
 - WiiU: platform-specific code and assets
+
+## Regenerate assets
+    python3 tools/generate_assets.py
+
+`build.sh` copies `assets/` into `content/assets/` so the .wuhb ships with the fonts, background, hitsounds, and sample beatmap.
 
 ## Prerequisites
 - devkitpro (with devkitPPC)

@@ -1,0 +1,66 @@
+osu file version 14
+
+[Metadata]
+Title: Wii U Sample
+Artist: osu-wiiu
+Creator: osu-wiiu
+Version: easy
+DiffRank: 1
+Difficulty: Easy
+
+[CircleSize]
+4
+
+[ApproachRate]
+5
+
+[OverallDifficulty]
+4
+
+[Skills]
+Speed
+
+[MaxCombo]
+48
+
+[Duration]
+00:20.00
+
+[Events]
+0,0,"normalhitsound.wav",0,
+200,0,"slidertick.wav",0,
+
+[Timing]
+0,400,4,0,none,,
+400,400,4,0,none,,
+800,400,4,0,none,,
+1200,400,4,0,none,,
+1600,400,4,0,none,,
+2000,400,4,0,none,,
+2400,400,4,0,none,,
+2800,400,4,0,none,,
+3200,400,4,0,none,,
+3600,400,4,0,none,,
+4000,400,4,0,none,,
+4400,400,4,0,none,,
+4800,400,4,0,none,,
+5200,400,4,0,none,,
+5600,400,4,0,none,,
+6000,400,4,0,none,,
+6400,400,4,0,none,,
+6800,400,4,0,none,,
+7200,400,4,0,none,,
+7600,400,4,0,none,,
+
+[HitObjects]
+160,180,400,0,0,:/
+320,180,400,0,0,:/
+480,240,400,0,0,:/
+640,300,400,0,0,:/
+800,400,400,0,0,:/
+960,500,400,0,0,:/
+1120,560,400,0,0,:/
+200,400,600,1,0,300,0,600,400,1000,400
+400,400,1000,0,0,:/
+600,400,1400,0,0,:/
+800,400,1800,0,0,:/
